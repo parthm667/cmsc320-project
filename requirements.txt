@@ -1,0 +1,11 @@
+pandas==3.0.2
+numpy==2.4.4
+matplotlib==3.10.9
+seaborn==0.13.2
+scipy==1.17.1
+scikit-learn==1.8.0
+pyarrow==24.0.0
+fsspec==2026.9.0
+aiohttp==3.14.1
+jupyter
+nbconvert
