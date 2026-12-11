@@ -13,7 +13,7 @@ Repo: https://github.com/parthm667/cmsc320-project
 - **E: ML algorithm training and test data analysis.** Nimeesh trained logistic regression and two gradient boosting models, compared them on Brier score, log loss, and AUC, and diagnosed the overfitting in the default gradient boosting model.
 - **F: Visualization, result analysis, conclusion.** Kavya made the calibration curve with market-level bootstrap intervals, the model comparison plot, the calibration-by-time plot, and the permutation importance plot, and wrote up what they mean.
 - **G: Final tutorial report creation.** Parth organized the notebook into the final tutorial format and exported it to HTML for GitHub Pages.
-- **H: Additional.** Parth ran the AI reflection prompts in Section 7 and evaluated the advice against my data.
+- **H: Additional.** Parth ran the AI reflection prompts in Section 7 and evaluated the advice against our data.
 
 ---
 
@@ -40,12 +40,12 @@ Answering these questions is important because if the prices are accurate and di
 
 The data is sourced from the [SII-WANGZJ/Polymarket_data](https://huggingface.co/datasets/SII-WANGZJ/Polymarket_data) dataset on HuggingFace.
 
-This dataset reconstructs every Polymarket trade using the on-chain order-filled events from the Polygon blockchain. The full dataset is 107 GB and is split into five parquet files. Since this was too large to download and store in memory, I used `fsspec` and `pyarrow` to access the remote parquet files through HTTP range requests, which allowed me to read individual row groups without having to download the entire file. ([This pyarrow guide](https://arrow.apache.org/docs/python/parquet.html) explains row groups.)
+This dataset reconstructs every Polymarket trade using the on-chain order-filled events from the Polygon blockchain. The full dataset is 107 GB and is split into five parquet files. Since this was too large to download and store in memory, we used `fsspec` and `pyarrow` to access the remote parquet files through HTTP range requests, which allowed us to read individual row groups without having to download the entire file. ([This pyarrow guide](https://arrow.apache.org/docs/python/parquet.html) explains row groups.)
 
-I used two of the five files:
+We used two of the five files:
 
-- **`quant.parquet`** - contains one row per trade. The data is already cleaned and normalized so that every price represents the price of the YES token. Since the file is sorted by block number, I selected 25 row groups that were evenly spread throughout the file. Then, I randomly sampled up to 15,000 rows from each group. Some row groups had fewer than 15,000 rows, so I kept all the rows from those groups. This gave me a total of 361,666 trades covering the full trading history from 2022 to 2026.
-- **`markets.parquet`** - contains one row per market and has a total of 4,049,900 rows. I only pulled the 11 columns that I needed for my analysis and randomly sampled 400,000 markets. I also made sure that every market associated with a trade in my sample was included so that I could properly join the two tables.
+- **`quant.parquet`** - contains one row per trade. The data is already cleaned and normalized so that every price represents the price of the YES token. Since the file is sorted by block number, we selected 25 row groups that were evenly spread throughout the file. Then, we randomly sampled up to 15,000 rows from each group. Some row groups had fewer than 15,000 rows, so we kept all the rows from those groups. This gave us a total of 361,666 trades covering the full trading history from 2022 to 2026.
+- **`markets.parquet`** - contains one row per market and has a total of 4,049,900 rows. We only pulled the 11 columns that we needed for our analysis and randomly sampled 400,000 markets. We also made sure that every market associated with a trade in our sample was included so that we could properly join the two tables.
 
 The fetch code is in `data/processed/fetch_sample.py` and writes `markets_sample.parquet` and `trades_sample.parquet`, which the notebook loads below.
 
@@ -53,25 +53,25 @@ The fetch code is in `data/processed/fetch_sample.py` and writes `markets_sample
 
 ### 3(b). Parse
 
-Some of the columns need to be converted into a more usable format before I can use them in my analysis:
+Some of the columns need to be converted into a more usable format before we can use them in our analysis:
 
-- `outcome_prices` is originally stored as a string like "['0', '1']". I convert this string into two float values. For a closed market, the first value represents the final price of the YES token. If the value is close to 1, it means YES won. If the value is close to 0, it means NO won.
-- `created_at` and `end_date` are used to calculate how long each market lasted in days. I store this in a new column called `duration_days` for the length of the market in days.
-- `timestamp` is originally stored as a Unix integer, which I convert it into a datetime format so that it is cleaner to work with.
+- `outcome_prices` is originally stored as a string like "['0', '1']". We convert this string into two float values. For a closed market, the first value represents the final price of the YES token. If the value is close to 1, it means YES won. If the value is close to 0, it means NO won.
+- `created_at` and `end_date` are used to calculate how long each market lasted in days. We store this in a new column called `duration_days` for the length of the market in days.
+- `timestamp` is originally stored as a Unix integer, which we convert it into a datetime format so that it is cleaner to work with.
 
 ---
 
 ### 3(c). Organize
 
-I join each trade with its corresponding market using the `market_id` and `id` columns. Every trade successfully matches a market, which confirms that the sampling process included all the markets referenced in the sampled trades.
+We join each trade with its corresponding market using the `market_id` and `id` columns. Every trade successfully matches a market, which confirms that the sampling process included all the markets referenced in the sampled trades.
 
 ---
 
 ### 3(d). Build the modeling table
 
-To test whether prices are well calibrated, I need to know the actual outcome for every trade in the dataset. I only keep trades from markets that are closed and have a clear outcome. This means the final YES price is either at least 0.95, indicating that YES won, or at most 0.05, indicating that NO won. This removes any open markets as well as the small number of closed markets that settled near 0.5. On Polymarket, this usually means that the market was either cancelled or settled with an equal split between YES and NO. I also remove trades with a price of exactly 0 or 1, or a trade size of \$0, since these can't actually represent bets on an uncertain outcome.
+To test whether prices are well calibrated, we need to know the actual outcome for every trade in the dataset. We only keep trades from markets that are closed and have a clear outcome. This means the final YES price is either at least 0.95, indicating that YES won, or at most 0.05, indicating that NO won. This removes any open markets as well as the small number of closed markets that settled near 0.5. On Polymarket, this usually means that the market was either cancelled or settled with an equal split between YES and NO. We also remove trades with a price of exactly 0 or 1, or a trade size of \$0, since these can't actually represent bets on an uncertain outcome.
 
-Then, I create the features the models will use:
+Then, we create the features the models will use:
 
 | feature | what it measures |
 |---|---|
@@ -82,14 +82,14 @@ Then, I create the features the models will use:
 | `is_buy` | 1 if the taker bought YES, 0 if they sold |
 | `log_duration` | log10 of the market's total length in days |
 
-One limitation of using `log_volume` is that it represents the final total volume of the market, which would not have been known at the time of the trade. This introduces some data leakage because the models have access to information from the future. I decided to keep this feature because the question of this analysis is to see whether the models can outperform the trade price itself, and a leaked feature can only make the models look better, not worse.
+One limitation of using `log_volume` is that it represents the final total volume of the market, which would not have been known at the time of the trade. This introduces some data leakage because the models have access to information from the future. We decided to keep this feature because the question of this analysis is to see whether the models can outperform the trade price itself, and a leaked feature can only make the models look better, not worse.
 
 ---
 
 ## 4. Exploratory Data Analysis
 
-Before building the models, I reran the three hypothesis tests from Checkpoint 2 and looked at when trades were happening. Timing turned out to be important for understanding how reliable the prices are.
-One thing to keep in mind is that all three tests treat each trade as an independent observation. In reality, trades from the same market aren't fully independent (see 4(d)). This means the p-values are likely smaller than they should be. The differences are large enough that I would still expect them to show up in a market-level test, but the exact p-values should be taken with a grain of salt.
+Before building the models, we reran the three hypothesis tests from Checkpoint 2 and looked at when trades were happening. Timing turned out to be important for understanding how reliable the prices are.
+One thing to keep in mind is that all three tests treat each trade as an independent observation. In reality, trades from the same market aren't fully independent (see 4(d)). This means the p-values are likely smaller than they should be. The differences are large enough that we would still expect them to show up in a market-level test, but the exact p-values should be taken with a grain of salt.
 
 ---
 
@@ -106,7 +106,7 @@ Trading volume was also extremely uneven. The average was `$91,812`, but the med
 ---
 
 Both normality tests reject the idea that volume follows a normal distribution (p < 0.001). Raw volume is heavily skewed, with a skewness of 216.7. The top 1% of traded markets account for around 81% of all trading volume. This explains why the histogram on the left is so concentrated near zero, with a long tail that's barely visible.
-After taking the log of volume, the distribution looks much more balanced. The skewness drops to 0.17, and the histogram becomes much closer to symmetric. Shapiro-Wilk still rejects normality, but with 5,000 observations, even small differences can produce a significant result. This is why I decided to use log_volume in the models instead of raw volume.
+After taking the log of volume, the distribution looks much more balanced. The skewness drops to 0.17, and the histogram becomes much closer to symmetric. Shapiro-Wilk still rejects normality, but with 5,000 observations, even small differences can produce a significant result. This is why we decided to use log_volume in the models instead of raw volume.
 
 ---
 
@@ -127,24 +127,24 @@ This suggests that traders are making a lot of bets on outcomes that are conside
 - H0: extreme-price trades and middle-price trades come from the same distribution of trade size.
 - H1: they come from different distributions.
 
-Trade sizes are heavily skewed, so I used a [Mann-Whitney U test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html) instead of a t-test. This test compares the ranks of the observations rather than relying on the data being normally distributed.
+Trade sizes are heavily skewed, so we used a [Mann-Whitney U test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html) instead of a t-test. This test compares the ranks of the observations rather than relying on the data being normally distributed.
 
 ---
 
-The results show a statistically significant difference (p < 0.001), but the direction was the opposite of what I expected. The median trade at an extreme price was just $1.00, compared to $3.25 for trades closer to the middle of the price range.
-In other words, trades at extreme prices tend to be smaller, rather than larger bets made with more confidence. Around two-thirds of these extreme-price trades are longshots priced at $0.10 or below. Since trade size varies so much depending on price, I included log_usd in the models to see whether it provides any additional information beyond the price itself.
+The results show a statistically significant difference (p < 0.001), but the direction was the opposite of what we expected. The median trade at an extreme price was just $1.00, compared to $3.25 for trades closer to the middle of the price range.
+In other words, trades at extreme prices tend to be smaller, rather than larger bets made with more confidence. Around two-thirds of these extreme-price trades are longshots priced at $0.10 or below. Since trade size varies so much depending on price, we included log_usd in the models to see whether it provides any additional information beyond the price itself.
 
 ---
 
 ### 4(d). When do trades happen relative to the market's end date?
 
-The tests above focus on the trades themselves, but they don't account for when those trades happen. A price recorded a month before a market closes may mean something very different from one recorded just minutes before the outcome is decided. To get a better sense of this, I looked at how many trades happen at different points before the market's listed end date, as well as how trades are distributed across markets.
+The tests above focus on the trades themselves, but they don't account for when those trades happen. A price recorded a month before a market closes may mean something very different from one recorded just minutes before the outcome is decided. To get a better sense of this, we looked at how many trades happen at different points before the market's listed end date, as well as how trades are distributed across markets.
 
 ---
 
 The timing results show that 61.7% of trades in the modeling table happen within the last hour before the listed end date. Another 8.2% happen after that date. One possible explanation is that many sports markets use the game's start time as their listed end date, meaning some of these trades could be happening during live games. However, the data doesn't confirm this, so it's only a possibility.
-Trades are also very unevenly distributed across markets. The median market has only 2 trades in my sample, while the busiest 1% of markets account for 17.1% of all trades.
-This has an important impact on how I evaluate the models. Since every trade within a market shares the same final outcome, splitting individual trades randomly between the training and test sets could allow the model to effectively memorize markets it has already seen. To avoid this, I split the data by market in the next section, so that markets in the test set are completely separate from those used for training.
+Trades are also very unevenly distributed across markets. The median market has only 2 trades in our sample, while the busiest 1% of markets account for 17.1% of all trades.
+This has an important impact on how we evaluate the models. Since every trade within a market shares the same final outcome, splitting individual trades randomly between the training and test sets could allow the model to effectively memorize markets it has already seen. To avoid this, we split the data by market in the next section, so that markets in the test set are completely separate from those used for training.
 
 ---
 
@@ -265,7 +265,7 @@ A few of these could matter, and one probably matters more than the others.
 
 None of these steps throw away information you need for the core question. Point 1 is the one I'd actually check, since it can change what your calibration curve is measuring.
 
-**My assessment:** Most of this advice applies to my data. The point about trade-weighting is correct: the busiest 1% of markets account for 17.1% of my modeling table, so my calibration curve answers whether trades are calibrated, not whether markets are, and I scoped my conclusion that way. The end_date point also matches what I found in Section 4(d), where 61.7% of trades happen in the last hour, and it is the reason I describe the time buckets as time to the listed end date rather than time to resolution.
+**My assessment:** Most of this advice applies to our data. The point about trade-weighting is correct: the busiest 1% of markets account for 17.1% of our modeling table, so our calibration curve answers whether trades are calibrated, not whether markets are, and we scoped our conclusion that way. The end_date point also matches what we found in Section 4(d), where 61.7% of trades happen in the last hour, and it is the reason we describe the time buckets as time to the listed end date rather than time to resolution.
 
 ---
 
@@ -283,7 +283,7 @@ Mostly justified, but it's two different exclusions and they deserve different a
 
 One thing I'd consider dropping that you *kept*: the 8% of trades made after the listed end date. If the end date really is when the event happens, then some of those trades were made when the outcome was already known or nearly known (e.g. a game is over and the market hasn't been resolved yet). Those trades will be priced near 0 or 1 and almost always correctly, which flatters the calibration curve at the extremes and makes the price baseline look stronger. I'd rerun the calibration curve and the model comparison without the "after end date" bucket as a sensitivity check.
 
-**My assessment:** The first part of this answer is right for my data. The 382 dropped trades are 0.1% of the closed-market trades, so they cannot change the calibration curve, and my conclusion is limited to markets that have already resolved. However, the suggestion about the trades made after the end date assumed those trades would make the price look better, and Fig. 6 shows the opposite: that bucket has the highest calibration error of all six (0.033), although the intervals overlap.
+**My assessment:** The first part of this answer is right for our data. The 382 dropped trades are 0.1% of the closed-market trades, so they cannot change the calibration curve, and our conclusion is limited to markets that have already resolved. However, the suggestion about the trades made after the end date assumed those trades would make the price look better, and Fig. 6 shows the opposite: that bucket has the highest calibration error of all six (0.033), although the intervals overlap.
 
 ---
 
@@ -305,9 +305,9 @@ If you want to go further, the more principled fix is to reduce the duplication 
 
 ### 7(b). Reflection
 
-i. In prompt v, I wanted to know if I had overfit since my default gradient bossting model had a much higher AUC on the traing set (.920) compared to the .844 on the test set. Claude said it was because busy markets have hundreds of trades that all share the same outcome, volume, and duration, so a small leaf can pick out a single market and just memorize it. It suggested raising min_samples_leaf to about 500 and limiting max_depth to 3. I tried this as the regularized gradient boosting model in Section 5(d). The train/test Brier gap shrank from 0.043 to 0.006, and the test Brier score improved from 0.160 to 0.153. The default model had done worse than the price alone, and it was obvious that the problem was the model itself.
+i. In prompt v, I wanted to know if we had overfit since our default gradient bossting model had a much higher AUC on the traing set (.920) compared to the .844 on the test set. Claude said it was because busy markets have hundreds of trades that all share the same outcome, volume, and duration, so a small leaf can pick out a single market and just memorize it. It suggested raising min_samples_leaf to about 500 and limiting max_depth to 3. We tried this as the regularized gradient boosting model in Section 5(d). The train/test Brier gap shrank from 0.043 to 0.006, and the test Brier score improved from 0.160 to 0.153. The default model had done worse than the price alone, and it was obvious that the problem was the model itself.
 
-ii. In prompt iii, Claude suggested dropping the 8.2% of trades made after the listed end date. It assumed the outcome was already known by then so these trades would make the calibration curve and price baseline look better than they should. When I checked calibration error by time bucket in Section 6(c), the after-end-date trades had the highest error (ECE 0.033, compared with 0.003 in the last hour). If anything, they make the price look a bit worse. Dropping them would have hidden one of the few places where the price seems noticeably off, although the intervals overlap. Claude's reasoning was a fair guess about what the end date means, but it hadn't been checked against the data, and the data didn't support it.
+ii. In prompt iii, Claude suggested dropping the 8.2% of trades made after the listed end date. It assumed the outcome was already known by then so these trades would make the calibration curve and price baseline look better than they should. When we checked calibration error by time bucket in Section 6(c), the after-end-date trades had the highest error (ECE 0.033, compared with 0.003 in the last hour). If anything, they make the price look a bit worse. Dropping them would have hidden one of the few places where the price seems noticeably off, although the intervals overlap. Claude's reasoning was a fair guess about what the end date means, but it hadn't been checked against the data, and the data didn't support it.
 
 ---
 
@@ -318,6 +318,6 @@ We as a group genuinely started this project wanting to know if polymarket price
 
 We introduced 3 separate questions in the intro which we tried to solve/prove over this document.
 
-The prices are calibrated: All 10 price bins, the trades whose market resolved to success was under 0.8 percentage variability of the average price, which is a very interesting behaviour.
-Unfortunately, all of the models that we brainstormed and built didnt beat the price. The highest performing model is our logistic regression model, which scored from 0.1518 to 0.1516 on the Brier score. The default gradient boosting model looked really good in training but it overfit. Our team thought it was because the model was memorizing the markets.
-Trades in the last hour before the end date had a calibration error 0.003, while all of the other trades were off by 1.6 to 3.3.
+1. The prices are calibrated: All 10 price bins, the trades whose market resolved to success was under 0.8 percentage variability of the average price, which is a very interesting behaviour.
+2. Unfortunately, all of the models that we brainstormed and built didnt meaningfully beat the price. The highest performing model is our logistic regression model, which scored 0.1516 on the Brier score compared to 0.1518 for the price alone. The default gradient boosting model looked really good in training but it overfit. Our team thought it was because the model was memorizing the markets.
+3. Trades in the last hour before the end date had a calibration error 0.003, while all of the other trades were off by 1.6 to 3.3 percentage points.
